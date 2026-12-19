@@ -43,8 +43,11 @@ export function parseArgv(argv: string[], spec: ArgSpec = {}): ParsedArgs {
       } else if (values.has(name)) {
         let value = inline;
         if (value === undefined) {
-          value = argv[++i];
-          if (value === undefined) throw new UsageError(`--${name} needs a value`);
+          // A following option is a forgotten value, not a value.
+          const next = argv[i + 1];
+          if (next === undefined || next.startsWith("--")) throw new UsageError(`--${name} needs a value`);
+          value = next;
+          i++;
         }
         flags.set(name, value);
       } else {
