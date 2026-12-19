@@ -1,0 +1,13 @@
+{
+  "resources": [
+    {
+      "name": "users",
+      "seed": [{ "name": "missing id" }]
+    },
+    {
+      "name": "users",
+      "extra": true,
+      "seed": [{ "id": 1 }, { "id": 1 }]
+    }
+  ]
+}

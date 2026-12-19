@@ -1,0 +1,38 @@
+{
+  "resources": [
+    {
+      "name": "users",
+      "idField": "id",
+      "seed": [
+        {
+          "id": 1,
+          "name": "Ada Lovelace",
+          "email": "ada@example.com",
+          "role": "admin",
+          "createdAt": "2024-01-01T00:00:00.000Z"
+        },
+        {
+          "id": 2,
+          "name": "Grace Hopper",
+          "email": "grace@example.com",
+          "role": "editor",
+          "createdAt": "2024-02-01T00:00:00.000Z"
+        },
+        {
+          "id": 3,
+          "name": "Linus Torvalds",
+          "email": "linus@example.com",
+          "role": "viewer",
+          "createdAt": "2024-03-01T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "seed": [
+        { "id": "p1", "title": "Hello world", "published": true },
+        { "id": "p2", "title": "Second post", "published": false }
+      ]
+    }
+  ]
+}

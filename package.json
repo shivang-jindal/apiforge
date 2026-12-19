@@ -1,0 +1,36 @@
+{
+  "name": "apiforge",
+  "version": "0.1.0",
+  "description": "Zero-dependency mock REST API server driven by a JSON spec.",
+  "type": "module",
+  "bin": {
+    "apiforge": "src/cli.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test test/*.test.ts"
+  },
+  "keywords": [
+    "mock",
+    "api",
+    "rest",
+    "cli",
+    "testing",
+    "http",
+    "fake-server"
+  ],
+  "author": "Shivang Jindal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shivang-jindal/apiforge.git"
+  }
+}
