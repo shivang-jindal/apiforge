@@ -117,6 +117,36 @@ test("GET /users rejects a bad limit or page with 400", async () => {
   });
 });
 
+test("extra query parameters filter on exact field values", async () => {
+  await withServer(async ({ base }) => {
+    const admin = await getJson<{ data: { id: number }[] }>(`${base}/users?role=admin`);
+    assert.deepEqual(admin.body.data.map((user) => user.id), [1]);
+
+    const published = await getJson<{ data: { id: string }[] }>(`${base}/posts?published=true`);
+    assert.deepEqual(published.body.data.map((post) => post.id), ["p1"]);
+
+    // Repeated values for one field are OR; different fields are AND.
+    const either = await getJson<{ data: { id: number }[] }>(`${base}/users?role=admin&role=viewer`);
+    assert.deepEqual(either.body.data.map((user) => user.id), [1, 3]);
+    const both = await getJson<{ data: { id: number }[] }>(`${base}/users?role=admin&id=1`);
+    assert.deepEqual(both.body.data.map((user) => user.id), [1]);
+
+    const none = await getJson<{ data: unknown[] }>(`${base}/users?role=nobody`);
+    assert.equal(none.body.data.length, 0);
+  });
+});
+
+test("HEAD answers like GET without a body", async () => {
+  await withServer(async ({ base }) => {
+    const response = await fetch(`${base}/users`, { method: "HEAD" });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
+    assert.equal(await response.text(), "");
+    const missing = await fetch(`${base}/users/99`, { method: "HEAD" });
+    assert.equal(missing.status, 404);
+  });
+});
+
 test("GET /users/:id returns the record with an ETag", async () => {
   await withServer(async ({ base }) => {
     const response = await fetch(`${base}/users/1`);

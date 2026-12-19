@@ -173,11 +173,17 @@ export function createMockServer(options: MockServerOptions): { server: Server; 
     name: string,
   ): Promise<number> {
     if (method === "GET") {
+      const filters: Record<string, string[]> = {};
+      for (const [key, value] of url.searchParams) {
+        if (key === "q" || key === "sort" || key === "page" || key === "limit") continue;
+        (filters[key] ??= []).push(value);
+      }
       const query = {
         q: url.searchParams.get("q") ?? undefined,
         sort: url.searchParams.get("sort") ?? undefined,
         page: intParam(url, "page", 1, 1, Number.MAX_SAFE_INTEGER),
         limit: intParam(url, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT),
+        filters,
       };
       const { items, meta } = store.list(name, query);
       return sendJsonWithEtag(req, res, JSON.stringify({ data: items, meta }));
@@ -235,7 +241,9 @@ export function createMockServer(options: MockServerOptions): { server: Server; 
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<number> {
-    const method = (req.method ?? "GET").toUpperCase();
+    const rawMethod = (req.method ?? "GET").toUpperCase();
+    // HEAD is GET without the body; node:http drops the body for HEAD itself.
+    const method = rawMethod === "HEAD" ? "GET" : rawMethod;
     let url: URL;
     try {
       url = new URL(req.url ?? "/", "http://localhost");

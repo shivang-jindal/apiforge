@@ -114,8 +114,9 @@ Supported status codes: `200`, `201`, `204`, `304`, `400`, `404`, `405` (with `A
 | `sort` | - | Field name; prefix with `-` for descending. Missing values sort last. |
 | `page` | `1` | 1-based page number. |
 | `limit` | `20` | Page size, 1-100. |
+| any other name | - | Exact match on that field (`?role=admin`); repeat it for OR (`?role=admin&role=user`). |
 
-Invalid values return `400` with a clear message.
+Invalid values return `400` with a clear message. `HEAD` works wherever `GET` does, without a body.
 
 ### Response shapes
 

@@ -6,6 +6,8 @@ export interface ListQuery {
   sort?: string;
   page: number;
   limit: number;
+  /** Exact-match field filters; several values for one field are OR. */
+  filters?: Record<string, string[]>;
 }
 
 export interface PageMeta {
@@ -109,6 +111,10 @@ export class Store {
       items = items.filter((item) =>
         Object.values(item).some((value) => scalarText(value).toLowerCase().includes(needle)),
       );
+    }
+
+    for (const [field, values] of Object.entries(query.filters ?? {})) {
+      items = items.filter((item) => values.includes(scalarText(item[field])));
     }
 
     if (query.sort !== undefined && query.sort !== "") {
