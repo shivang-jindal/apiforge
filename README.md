@@ -147,6 +147,7 @@ apiforge seed <spec.json> --resource <name> [options]
 | `--cors` | off | Send permissive CORS headers and answer `OPTIONS` preflights with 204. |
 | `--persist <file>` | - | Load state from the file at startup and save after every mutation. |
 | `--reset` | off | Ignore saved state and reseed from the spec (overwrites the persist file). |
+| `--watch` | off | Re-read the spec file when it changes and swap it in without restarting. |
 
 Every request is logged to stdout as `METHOD PATH STATUS MSms`:
 
@@ -158,6 +159,17 @@ GET /users/99 404 1ms
 
 Mutations live in memory for the session. With `--persist state.json`, the full state is
 written atomically (temp file + rename) after each change and restored on the next run.
+
+With `--watch`, editing the spec file reloads it in place: resources that still exist keep
+their live records (including anything created over HTTP), new resources start from their
+seeds, and removed resources disappear. A broken edit is reported and the old spec keeps
+serving:
+
+```sh
+apiforge serve spec.json --watch
+# ... edit spec.json ...
+apiforge reloaded spec.json: 2 kept, 1 added, 0 removed
+```
 
 ### `check`
 

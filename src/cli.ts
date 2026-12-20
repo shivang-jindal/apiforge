@@ -7,6 +7,7 @@ import { loadPersistedState, persistStore } from "./persist.ts";
 import { startMockServer } from "./server.ts";
 import { readSpecFile } from "./spec.ts";
 import { Store } from "./store.ts";
+import { watchSpec } from "./watch.ts";
 
 const HELP = `apiforge - spin up a mock REST API from a JSON spec
 
@@ -28,6 +29,8 @@ serve options:
   --cors          Send permissive CORS headers and answer OPTIONS preflights.
   --persist <f>   Load state from f at startup and save it after every mutation.
   --reset         Ignore saved state and reseed from the spec.
+  --watch         Re-read the spec when the file changes; data for resources
+                  that still exist is kept, new resources start from their seeds.
 
 seed options:
   --resource <n>  Resource to fill (required).
@@ -64,7 +67,7 @@ function packageVersion(): string {
 async function serveCommand(argv: string[]): Promise<number> {
   const parsed = parseArgv(argv, {
     values: ["port", "delay", "persist"],
-    booleans: ["cors", "reset"],
+    booleans: ["cors", "reset", "watch"],
   });
   const specPath = parsed.command;
   if (specPath === undefined || parsed.positionals.length > 0) {
@@ -75,6 +78,7 @@ async function serveCommand(argv: string[]): Promise<number> {
   const persistPath = flagValue(parsed, "persist");
   const reset = flagBool(parsed, "reset");
   const cors = flagBool(parsed, "cors");
+  const watch = flagBool(parsed, "watch");
 
   const spec = readSpecFile(specPath);
   const store = new Store(spec);
@@ -99,10 +103,27 @@ async function serveCommand(argv: string[]): Promise<number> {
   }
   console.log("press Ctrl+C to stop");
 
+  const stopWatching = watch
+    ? watchSpec(
+        specPath,
+        (next) => {
+          const result = running.reload(next);
+          console.log(
+            `apiforge reloaded ${specPath}: ${result.kept.length} kept, ${result.added.length} added, ${result.removed.length} removed`,
+          );
+        },
+        (message) => {
+          console.error(`apiforge: spec reload failed, still serving the old spec: ${message}`);
+        },
+      )
+    : (): void => {};
+  if (watch) console.log(`watching ${specPath} for changes`);
+
   await new Promise<void>((resolve) => {
     process.once("SIGINT", resolve);
     process.once("SIGTERM", resolve);
   });
+  stopWatching();
   await running.close();
   return 0;
 }

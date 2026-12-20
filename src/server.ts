@@ -34,7 +34,15 @@ export interface RunningServer {
   store: Store;
   port: number;
   url: string;
+  /** Swap in an edited spec, keeping data of resources that still exist. */
+  reload(spec: ApiSpec): ReloadResult;
   close(): Promise<void>;
+}
+
+export interface ReloadResult {
+  kept: string[];
+  added: string[];
+  removed: string[];
 }
 
 /** An HTTP error that maps directly onto a JSON error response. */
@@ -52,8 +60,12 @@ export class HttpError extends Error {
   }
 }
 
-export function createMockServer(options: MockServerOptions): { server: Server; store: Store } {
-  const store = options.store ?? new Store(options.spec);
+export function createMockServer(options: MockServerOptions): {
+  server: Server;
+  store: Store;
+  reload(spec: ApiSpec): ReloadResult;
+} {
+  let store = options.store ?? new Store(options.spec);
   const cors = options.cors ?? false;
   const delayMs = options.delayMs ?? 0;
   const logger = options.logger ?? ((line: string) => console.log(line));
@@ -343,14 +355,44 @@ export function createMockServer(options: MockServerOptions): { server: Server; 
     })();
   });
 
-  return { server, store };
+  const reload = (spec: ApiSpec): ReloadResult => {
+    const { next, result } = reloadStore(store, spec, now());
+    store = next;
+    return result;
+  };
+
+  return { server, store, reload };
+}
+
+/**
+ * Replaces the live store with one built from a new spec. Records of resources
+ * that exist in both specs are carried over; new resources start from their
+ * seeds and removed ones disappear.
+ */
+function reloadStore(current: Store, spec: ApiSpec, now: Date): { next: Store; result: ReloadResult } {
+  const previousNames = current.resourceNames();
+  const next = new Store(spec);
+  const nextNames = next.resourceNames();
+  const kept = previousNames.filter((name) => nextNames.includes(name));
+  const snapshot = current.snapshot(now);
+  const resources: Record<string, Record<string, unknown>[]> = {};
+  for (const name of kept) resources[name] = snapshot.resources[name] ?? [];
+  next.restore({ version: 1, savedAt: snapshot.savedAt, resources });
+  return {
+    next,
+    result: {
+      kept,
+      added: nextNames.filter((name) => !previousNames.includes(name)),
+      removed: previousNames.filter((name) => !nextNames.includes(name)),
+    },
+  };
 }
 
 /** Start the mock server and resolve once it is listening. */
 export async function startMockServer(
   options: MockServerOptions & { port: number; host?: string },
 ): Promise<RunningServer> {
-  const { server, store } = createMockServer(options);
+  const { server, store, reload } = createMockServer(options);
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => {
       server.off("listening", onListening);
@@ -375,6 +417,7 @@ export async function startMockServer(
     store,
     port: address.port,
     url: `http://localhost:${address.port}`,
+    reload,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
